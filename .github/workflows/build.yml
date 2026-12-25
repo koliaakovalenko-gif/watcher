@@ -9,6 +9,22 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.8' }
-      - run: gradle build --stacktrace
+      - name: Find project
+        run: |
+          f=$(find . -name build.gradle | head -n1)
+          if [ -z "$f" ]; then
+            z=$(find . -name '*.zip' | head -n1)
+            if [ -n "$z" ]; then
+              unzip -q "$z" -d unpacked
+              f=$(find unpacked -name build.gradle | head -n1)
+            fi
+          fi
+          if [ -z "$f" ] || [ ! -d "$(dirname "$f")/src/main/java" ]; then
+            echo "error: project files are missing. Uploaded files:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+          echo "DIR=$(dirname "$f")" >> "$GITHUB_ENV"
+      - run: gradle -p "$DIR" build --stacktrace
       - uses: actions/upload-artifact@v4
-        with: { name: watcher-mod, path: build/libs/*.jar }
+        with: { name: watcher-mod, path: '**/build/libs/*.jar' }
